@@ -1,0 +1,1755 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Block Blast - Puzzle Game</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+            transition: all 0.3s ease;
+        }
+
+        /* Dark Theme */
+        body.dark-theme {
+            background: linear-gradient(135deg, #232526 0%, #414345 100%);
+            color: #fff;
+        }
+
+        /* Main Menu Styles */
+        .main-menu {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .game-logo {
+            font-size: 3.5rem;
+            font-weight: bold;
+            color: #fff;
+            text-shadow: 0 4px 8px rgba(0,0,0,0.3);
+            margin-bottom: 50px;
+            animation: logoFloat 3s ease-in-out infinite;
+        }
+
+        @keyframes logoFloat {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+        }
+
+        .menu-button {
+            background: linear-gradient(45deg, #ff6b6b, #ffa500);
+            border: none;
+            padding: 15px 40px;
+            font-size: 1.2rem;
+            color: white;
+            border-radius: 25px;
+            margin: 10px;
+            cursor: pointer;
+            transition: transform 0.3s ease;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            min-width: 200px;
+        }
+
+        .menu-button:hover {
+            transform: scale(1.05);
+        }
+
+        .menu-button:active {
+            transform: scale(0.95);
+        }
+
+        /* Game Screen Styles */
+        .game-screen {
+            display: none;
+            padding: 5px;
+            max-width: 100vw;
+            margin: 0 auto;
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .game-hud {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(255,255,255,0.9);
+            border-radius: 12px;
+            padding: 8px 12px;
+            margin-bottom: 8px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+            min-height: 50px;
+        }
+
+        .dark-theme .game-hud {
+            background: rgba(0,0,0,0.7);
+            color: #fff;
+        }
+
+        .score-display {
+            font-size: 1rem;
+            font-weight: bold;
+        }
+
+        .collectibles-display {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .settings-btn {
+            background: #667eea;
+            border: none;
+            padding: 6px;
+            border-radius: 50%;
+            color: white;
+            cursor: pointer;
+            font-size: 1rem;
+            width: 35px;
+            height: 35px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* Game Grid */
+        .game-grid {
+            display: grid;
+            grid-template-columns: repeat(8, 1fr);
+            gap: 2px;
+            background: rgba(255,255,255,0.9);
+            padding: 10px;
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+            margin-bottom: 10px;
+            border: 2px solid transparent;
+            background-clip: padding-box;
+            position: relative;
+            aspect-ratio: 1;
+            max-height: 60vh;
+        }
+
+        .dark-theme .game-grid {
+            background: rgba(0,0,0,0.7);
+        }
+
+        .game-grid::before {
+            content: '';
+            position: absolute;
+            inset: -2px;
+            padding: 2px;
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            border-radius: 14px;
+            mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+            mask-composite: subtract;
+        }
+
+        .grid-cell {
+            aspect-ratio: 1;
+            background: rgba(200,200,200,0.3);
+            border-radius: 3px;
+            transition: all 0.2s ease;
+        }
+
+        .grid-cell.filled {
+            background: linear-gradient(45deg, #ff6b6b, #ffa500);
+            box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+        }
+
+        .grid-cell.preview {
+            background: rgba(255,107,107,0.5);
+        }
+
+        /* Block Container */
+        .blocks-container {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 15px;
+            padding: 10px;
+            margin-top: auto;
+            min-height: 80px;
+        }
+
+        .draggable-block {
+            cursor: grab;
+            transition: transform 0.2s ease;
+            position: relative;
+        }
+
+        .draggable-block:active {
+            cursor: grabbing;
+            transform: scale(1.1);
+        }
+
+        .block-grid {
+            display: grid;
+            gap: 1px;
+        }
+
+        .block-cell {
+            width: 18px;
+            height: 18px;
+            border-radius: 3px;
+        }
+
+        .block-cell.filled {
+            background: linear-gradient(45deg, #4ecdc4, #44a08d);
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+
+        .block-cell.star {
+            background: linear-gradient(45deg, #ffd700, #ffa500);
+            position: relative;
+        }
+
+        .block-cell.star::after {
+            content: '⭐';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 12px;
+        }
+
+        /* Settings Panel */
+        .settings-panel {
+            position: fixed;
+            top: 0;
+            right: -100%;
+            width: 300px;
+            height: 100vh;
+            background: rgba(255,255,255,0.95);
+            box-shadow: -5px 0 20px rgba(0,0,0,0.1);
+            padding: 20px;
+            transition: right 0.3s ease;
+            z-index: 1000;
+            overflow-y: auto;
+        }
+
+        .dark-theme .settings-panel {
+            background: rgba(0,0,0,0.95);
+            color: #fff;
+        }
+
+        .settings-panel.active {
+            right: 0;
+        }
+
+        .setting-item {
+            margin-bottom: 20px;
+            padding: 15px;
+            background: rgba(0,0,0,0.05);
+            border-radius: 10px;
+        }
+
+        .dark-theme .setting-item {
+            background: rgba(255,255,255,0.1);
+        }
+
+        .setting-label {
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+
+        .toggle-switch {
+            position: relative;
+            width: 60px;
+            height: 30px;
+            background: #ccc;
+            border-radius: 15px;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+
+        .toggle-switch.active {
+            background: #667eea;
+        }
+
+        .toggle-switch::after {
+            content: '';
+            position: absolute;
+            width: 26px;
+            height: 26px;
+            border-radius: 50%;
+            background: white;
+            top: 2px;
+            left: 2px;
+            transition: left 0.3s;
+        }
+
+        .toggle-switch.active::after {
+            left: 32px;
+        }
+
+        /* Level Select */
+        .level-select {
+            display: none;
+            padding: 20px;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        .level-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .level-button {
+            aspect-ratio: 1;
+            border: none;
+            border-radius: 15px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: transform 0.2s ease;
+            position: relative;
+        }
+
+        .level-button.unlocked {
+            background: linear-gradient(45deg, #4ecdc4, #44a08d);
+            color: white;
+        }
+
+        .level-button.completed {
+            background: linear-gradient(45deg, #ffd700, #ffa500);
+            color: white;
+        }
+
+        .level-button.completed::after {
+            content: '✓';
+            position: absolute;
+            top: 5px;
+            right: 5px;
+            font-size: 0.8rem;
+        }
+
+        .level-button.locked {
+            background: #ccc;
+            color: #666;
+            cursor: not-allowed;
+        }
+
+        .level-button.locked::after {
+            content: '🔒';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+        }
+
+        /* Animations */
+        @keyframes rowClear {
+            0% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.5; transform: scale(1.1); }
+            100% { opacity: 0; transform: scale(0); }
+        }
+
+        @keyframes starCollect {
+            0% { transform: scale(1) rotate(0deg); }
+            100% { transform: scale(0) rotate(360deg); }
+        }
+
+        @keyframes comboText {
+            0% { transform: translateY(0) scale(0); opacity: 0; }
+            50% { transform: translateY(-30px) scale(1.2); opacity: 1; }
+            100% { transform: translateY(-60px) scale(1); opacity: 0; }
+        }
+
+        .combo-text {
+            position: absolute;
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: #ffd700;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+            animation: comboText 1.5s ease-out forwards;
+            pointer-events: none;
+            z-index: 100;
+        }
+
+        .back-button {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            border: none;
+            padding: 10px 20px;
+            color: white;
+            border-radius: 20px;
+            cursor: pointer;
+            margin-bottom: 20px;
+        }
+
+        /* Mobile Responsiveness */
+        @media (max-width: 480px) {
+            .game-logo {
+                font-size: 2.5rem;
+            }
+            
+            .menu-button {
+                padding: 12px 30px;
+                font-size: 1rem;
+                min-width: 180px;
+            }
+            
+            .game-screen {
+                padding: 3px;
+                height: 100vh;
+                display: flex;
+                flex-direction: column;
+            }
+            
+            .game-grid {
+                padding: 8px;
+                max-height: 55vh;
+                flex: 1;
+                min-height: 0;
+            }
+            
+            .block-cell {
+                width: 16px;
+                height: 16px;
+            }
+            
+            .blocks-container {
+                gap: 10px;
+                padding: 8px;
+                min-height: 70px;
+            }
+            
+            .settings-panel {
+                width: 280px;
+            }
+            
+            .level-grid {
+                grid-template-columns: repeat(4, 1fr);
+            }
+            
+            /* Ensure no scrolling */
+            body {
+                overflow: hidden;
+            }
+            
+            .game-screen {
+                overflow: hidden;
+            }
+        }
+
+        @media (max-height: 640px) {
+            .game-grid {
+                max-height: 50vh;
+            }
+            
+            .blocks-container {
+                min-height: 60px;
+            }
+            
+            .block-cell {
+                width: 14px;
+                height: 14px;
+            }
+        }
+
+        /* Shake Animation */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            75% { transform: translateX(5px); }
+        }
+
+        .shake {
+            animation: shake 0.5s ease-in-out;
+        }
+    </style>
+</head>
+<body>
+    <!-- Main Menu -->
+    <div id="mainMenu" class="main-menu">
+        <h1 class="game-logo">Block Blast</h1>
+        <button class="menu-button" onclick="startGame(); enableMusicOnClick();">Start Game</button>
+        <button class="menu-button" onclick="showLevelSelect(); enableMusicOnClick();">Select Level</button>
+        <button class="menu-button" onclick="showSettings(); enableMusicOnClick();">Settings</button>
+        <div style="margin-top: 20px; color: white; font-size: 0.9rem; opacity: 0.8;">
+            Click any button to start background music
+        </div>
+        <div style="position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); color: rgba(255,255,255,0.7); font-size: 0.8rem; text-align: center;">
+            Created by Yuvraj Bhati
+        </div>
+    </div>
+
+    <!-- Game Screen -->
+    <div id="gameScreen" class="game-screen">
+        <div class="game-hud">
+            <div class="score-display">Score: <span id="score">0</span></div>
+            <div class="collectibles-display">
+                ⭐ <span id="collectibles">0</span>
+            </div>
+            <button class="settings-btn" onclick="showSettings()">⚙️</button>
+        </div>
+        
+        <!-- Progress Bar for Level Mode -->
+        <div id="progressBarContainer" style="display: none; background: linear-gradient(135deg, rgba(255,255,255,0.95) 0%, rgba(240,240,255,0.95) 100%); border-radius: 15px; padding: 15px; margin-bottom: 15px; box-shadow: 0 8px 25px rgba(0,0,0,0.1); border: 2px solid rgba(102, 126, 234, 0.2);">
+            <div style="font-size: 1rem; margin-bottom: 10px; text-align: center; color: #667eea; font-weight: bold; text-shadow: 0 1px 2px rgba(0,0,0,0.1);">
+                🚀 Mission Progress
+            </div>
+            <div style="background: linear-gradient(135deg, #e0e0e0 0%, #f0f0f0 100%); height: 12px; border-radius: 6px; overflow: hidden; box-shadow: inset 0 2px 4px rgba(0,0,0,0.1); position: relative;">
+                <div id="progressIndicator" style="background: linear-gradient(135deg, #4ecdc4 0%, #44a08d 50%, #667eea 100%); height: 100%; width: 0%; transition: width 0.8s cubic-bezier(0.4, 0, 0.2, 1); position: relative; border-radius: 6px; box-shadow: 0 2px 8px rgba(68, 160, 141, 0.4);"></div>
+                <div id="progressIndicator" style="background: linear-gradient(135deg, #4ecdc4 0%, #44a08d 50%, #667eea 100%); height: 100%; width: 0%; transition: width 0.8s cubic-bezier(0.4, 0, 0.2, 1); position: relative; border-radius: 6px; box-shadow: 0 2px 8px rgba(68, 160, 141, 0.4);">
+                    <div style="position: absolute; top: 50%; right: 10px; transform: translateY(-50%); color: white; font-size: 0.7rem; font-weight: bold; text-shadow: 0 1px 2px rgba(0,0,0,0.5);" id="progressText">0%</div>
+                </div>
+            </div>
+        </div>
+        
+        <div id="gameGrid" class="game-grid"></div>
+        
+        <div id="blocksContainer" class="blocks-container"></div>
+    </div>
+
+    <!-- Level Select -->
+    <div id="levelSelect" class="level-select">
+        <button class="back-button" onclick="showMainMenu()">Back to Menu</button>
+        <h2 style="color: white; text-align: center; margin-bottom: 20px;">Select Level</h2>
+        <div id="levelGrid" class="level-grid"></div>
+    </div>
+
+    <!-- Settings Panel -->
+    <div id="settingsPanel" class="settings-panel">
+        <h3>Settings</h3>
+        
+        <div class="setting-item">
+            <div class="setting-label">Theme</div>
+            <div class="toggle-switch" id="themeToggle" onclick="toggleTheme()"></div>
+        </div>
+        
+        <div class="setting-item">
+            <div class="setting-label">Music Volume</div>
+            <input type="range" id="musicVolume" min="0" max="100" value="80" step="20" onchange="updateMusicVolume(this.value)" oninput="updateMusicVolume(this.value)">
+            <span id="volumeText">80%</span>
+            <div style="font-size: 0.8em; color: #666; margin-top: 5px;">🎵 Background music plays everywhere</div>
+            <button onclick="testMusic()" style="margin-top: 10px; padding: 5px 10px; border: none; border-radius: 5px; background: #667eea; color: white; cursor: pointer;">Test Music</button>
+        </div>
+        
+        <div class="setting-item">
+            <div class="setting-label">Sound Effects</div>
+            <div class="toggle-switch active" id="soundToggle" onclick="toggleSound()"></div>
+        </div>
+        
+        <div class="setting-item">
+            <div class="setting-label">Vibration</div>
+            <div class="toggle-switch active" id="vibrationToggle" onclick="toggleVibration()"></div>
+        </div>
+        
+        <div class="setting-item">
+            <div class="setting-label">Language</div>
+            <select id="languageSelect" onchange="changeLanguage(this.value)" style="width: 100%; padding: 8px; border-radius: 5px;">
+                <option value="en">English</option>
+                <option value="hi">हिंदी</option>
+            </select>
+        </div>
+        
+        <div class="setting-item">
+            <button class="menu-button" onclick="resetProgress()" style="width: 100%; margin: 0; margin-bottom: 10px;">Reset Progress</button>
+        </div>
+        
+        <div class="setting-item">
+            <button class="menu-button" onclick="showMainMenu(); hideSettings();" style="width: 100%; margin: 0;">Back to Menu</button>
+        </div>
+        
+        <div class="setting-item">
+            <button class="menu-button" onclick="hideSettings()" style="width: 100%; margin: 0;">Close</button>
+        </div>
+    </div>
+
+    <script>
+        // Game State Variables
+        let gameState = {
+            score: 0,
+            collectibles: 0,
+            grid: Array(8).fill().map(() => Array(8).fill(0)),
+            currentBlocks: [],
+            streak: 0,
+            level: 1,
+            isEndlessMode: false
+        };
+
+        // Settings State
+        let settings = {
+            theme: 'light',
+            musicVolume: 80,
+            soundEffects: true,
+            vibration: true,
+            language: 'en'
+        };
+
+        // Background Music
+        let bgMusic = null;
+        let isMusicInitialized = false;
+
+        // Block Shapes (Tetris-style)
+        const blockShapes = [
+            // Single block
+            [[1]],
+            
+            // Line blocks
+            [[1, 1]],
+            [[1], [1]],
+            [[1, 1, 1]],
+            [[1], [1], [1]],
+            [[1, 1, 1, 1]],
+            [[1], [1], [1], [1]],
+            
+            // L shapes
+            [[1, 1], [1, 0]],
+            [[1, 0], [1, 1]],
+            [[1, 1], [0, 1]],
+            [[0, 1], [1, 1]],
+            
+            // Square
+            [[1, 1], [1, 1]],
+            
+            // T shapes
+            [[1, 1, 1], [0, 1, 0]],
+            [[0, 1], [1, 1], [0, 1]],
+            [[0, 1, 0], [1, 1, 1]],
+            [[1, 0], [1, 1], [1, 0]],
+            
+            // Z shapes
+            [[1, 1, 0], [0, 1, 1]],
+            [[0, 1], [1, 1], [1, 0]],
+            [[0, 1, 1], [1, 1, 0]],
+            [[1, 0], [1, 1], [0, 1]]
+        ];
+
+        // Language translations
+        const translations = {
+            en: {
+                score: 'Score',
+                start: 'Start Game',
+                select: 'Select Level',
+                settings: 'Settings',
+                back: 'Back to Menu',
+                amazing: 'Amazing!',
+                perfect: 'Perfect!',
+                relaxing: 'Relaxing!',
+                combo: 'Combo!'
+            },
+            hi: {
+                score: 'स्कोर',
+                start: 'गेम शुरू करें',
+                select: 'लेवल चुनें',
+                settings: 'सेटिंग्स',
+                back: 'मुख्य मेनू में वापस',
+                amazing: 'शानदार!',
+                perfect: 'बेहतरीन!',
+                relaxing: 'आराम से!',
+                combo: 'कॉम्बो!'
+            }
+        };
+
+        // Initialize game on page load
+        window.onload = function() {
+            loadSettings();
+            applySettings();
+            generateLevels();
+            initializeBackgroundMusic();
+            
+            // Start music after a short delay to allow user interaction
+            setTimeout(() => {
+                startBackgroundMusic();
+            }, 1000);
+        };
+
+        // Background Music Functions with proper app lifecycle management
+        function initializeBackgroundMusic() {
+            try {
+                bgMusic = new Audio('https://audio.jukehost.co.uk/MKJTcadZpEHjftIWDP45TJEQvznf9wsr');
+                bgMusic.loop = true;
+                bgMusic.volume = settings.musicVolume / 100;
+                bgMusic.preload = 'auto';
+                
+                // Add event listeners
+                bgMusic.addEventListener('canplaythrough', () => {
+                    isMusicInitialized = true;
+                    console.log('Music loaded successfully');
+                });
+                
+                bgMusic.addEventListener('error', (e) => {
+                    console.log('Background music failed to load:', e);
+                });
+
+                bgMusic.addEventListener('ended', () => {
+                    if (settings.musicVolume > 0 && !document.hidden) {
+                        bgMusic.play();
+                    }
+                });
+                
+                // Handle page visibility changes (when app goes to background)
+                document.addEventListener('visibilitychange', handleVisibilityChange);
+                
+                // Handle page unload
+                window.addEventListener('beforeunload', pauseBackgroundMusic);
+                
+            } catch (error) {
+                console.log('Audio initialization failed:', error);
+            }
+        }
+
+        function handleVisibilityChange() {
+            if (document.hidden) {
+                // Page is not visible (app in background) - pause music
+                pauseBackgroundMusic();
+            } else {
+                // Page is visible (app in foreground) - resume music if volume > 0
+                if (settings.musicVolume > 0) {
+                    playBackgroundMusic();
+                }
+            }
+        }
+
+        function startBackgroundMusic() {
+            if (settings.musicVolume > 0) {
+                playBackgroundMusic();
+            }
+        }
+
+        function playBackgroundMusic() {
+            if (bgMusic && settings.musicVolume > 0) {
+                try {
+                    bgMusic.volume = settings.musicVolume / 100;
+                    
+                    // Try to play with promise handling
+                    const playPromise = bgMusic.play();
+                    
+                    if (playPromise !== undefined) {
+                        playPromise
+                            .then(() => {
+                                console.log('Music playing successfully');
+                            })
+                            .catch(error => {
+                                console.log('Music autoplay prevented:', error);
+                                // Add click listener to start music on first user interaction
+                                document.addEventListener('click', enableMusic, { once: true });
+                                document.addEventListener('touchstart', enableMusic, { once: true });
+                            });
+                    }
+                } catch (error) {
+                    console.log('Music play error:', error);
+                }
+            }
+        }
+
+        function enableMusic() {
+            if (bgMusic && settings.musicVolume > 0) {
+                bgMusic.play().then(() => {
+                    console.log('Music enabled after user interaction');
+                }).catch(e => console.log('Music still failed:', e));
+            }
+        }
+
+        function pauseBackgroundMusic() {
+            if (bgMusic) {
+                try {
+                    bgMusic.pause();
+                } catch (error) {
+                    console.log('Music pause error:', error);
+                }
+            }
+        }
+
+        function testMusic() {
+            if (bgMusic) {
+                if (bgMusic.paused) {
+                    playBackgroundMusic();
+                    alert('Music started! If you don\'t hear it, check your device volume.');
+                } else {
+                    alert('Music is already playing! Current volume: ' + Math.round(bgMusic.volume * 100) + '%');
+                }
+            } else {
+                alert('Music not initialized. Refreshing page...');
+                location.reload();
+            }
+        }
+
+        function enableMusicOnClick() {
+            if (bgMusic && settings.musicVolume > 0) {
+                playBackgroundMusic();
+            }
+        }
+
+        function updateMusicVolume(value) {
+            settings.musicVolume = parseInt(value);
+            document.getElementById('volumeText').textContent = value + '%';
+            
+            if (bgMusic) {
+                bgMusic.volume = settings.musicVolume / 100;
+                if (settings.musicVolume === 0) {
+                    pauseBackgroundMusic();
+                } else {
+                    playBackgroundMusic();
+                }
+            }
+            
+            saveSettings();
+        }
+
+        // Main Menu Functions
+        function showMainMenu() {
+            document.getElementById('mainMenu').style.display = 'flex';
+            document.getElementById('gameScreen').style.display = 'none';
+            document.getElementById('levelSelect').style.display = 'none';
+            hideSettings();
+            // Keep music playing in main menu
+            if (settings.musicVolume > 0) {
+                playBackgroundMusic();
+            }
+        }
+
+        function startGame() {
+            gameState.isEndlessMode = true;
+            gameState.level = 1;
+            initializeGame();
+        }
+
+        function showLevelSelect() {
+            document.getElementById('mainMenu').style.display = 'none';
+            document.getElementById('levelSelect').style.display = 'block';
+            updateLevelGrid();
+            // Keep music playing in level select
+            if (settings.musicVolume > 0) {
+                playBackgroundMusic();
+            }
+        }
+
+        // Game Functions
+        function initializeGame() {
+            document.getElementById('mainMenu').style.display = 'none';
+            document.getElementById('levelSelect').style.display = 'none';
+            document.getElementById('gameScreen').style.display = 'block';
+            
+            // Reset game state
+            gameState.score = 0;
+            gameState.collectibles = 0;
+            gameState.grid = Array(8).fill().map(() => Array(8).fill(0));
+            gameState.streak = 0;
+            
+            // Show/hide progress bar based on mode
+            const progressContainer = document.getElementById('progressBarContainer');
+            if (gameState.isEndlessMode) {
+                progressContainer.style.display = 'none';
+            } else {
+                progressContainer.style.display = 'block';
+                progressContainer.querySelector('#progressIndicator').style.width = '0%';
+            }
+            
+            updateDisplay();
+            createGrid();
+            generateNewBlocks();
+            
+            // Continue background music in gameplay
+            if (settings.musicVolume > 0) {
+                playBackgroundMusic();
+            }
+        }
+
+        function createGrid() {
+            const grid = document.getElementById('gameGrid');
+            grid.innerHTML = '';
+            
+            for (let i = 0; i < 64; i++) {
+                const cell = document.createElement('div');
+                cell.className = 'grid-cell';
+                cell.dataset.row = Math.floor(i / 8);
+                cell.dataset.col = i % 8;
+                grid.appendChild(cell);
+            }
+            
+            // Add drop zone functionality
+            grid.addEventListener('dragover', handleDragOver);
+            grid.addEventListener('drop', handleDrop);
+        }
+
+        function generateNewBlocks() {
+            gameState.currentBlocks = [];
+            const container = document.getElementById('blocksContainer');
+            container.innerHTML = '';
+            
+            for (let i = 0; i < 3; i++) {
+                const shape = blockShapes[Math.floor(Math.random() * blockShapes.length)];
+                const hasCollectible = Math.random() < 0.2; // 20% chance
+                
+                const block = {
+                    shape: shape,
+                    id: i,
+                    hasCollectible: hasCollectible,
+                    used: false
+                };
+                
+                gameState.currentBlocks.push(block);
+                createDraggableBlock(block, container);
+            }
+        }
+
+        function createDraggableBlock(block, container) {
+            const blockElement = document.createElement('div');
+            blockElement.className = 'draggable-block';
+            blockElement.draggable = true;
+            blockElement.dataset.blockId = block.id;
+            
+            const blockGrid = document.createElement('div');
+            blockGrid.className = 'block-grid';
+            blockGrid.style.gridTemplateColumns = `repeat(${block.shape[0].length}, 1fr)`;
+            
+            for (let row = 0; row < block.shape.length; row++) {
+                for (let col = 0; col < block.shape[0].length; col++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'block-cell';
+                    
+                    if (block.shape[row][col] === 1) {
+                        cell.classList.add('filled');
+                        if (block.hasCollectible && row === 0 && col === 0) {
+                            cell.classList.add('star');
+                        }
+                    }
+                    
+                    blockGrid.appendChild(cell);
+                }
+            }
+            
+            blockElement.appendChild(blockGrid);
+            container.appendChild(blockElement);
+            
+            // Add drag event listeners
+            blockElement.addEventListener('dragstart', handleDragStart);
+            blockElement.addEventListener('dragend', handleDragEnd);
+        }
+
+        // Drag and Drop Functions
+        let draggedBlock = null;
+
+        function handleDragStart(e) {
+            draggedBlock = gameState.currentBlocks[parseInt(e.target.dataset.blockId)];
+            e.dataTransfer.effectAllowed = 'move';
+        }
+
+        function handleDragEnd(e) {
+            clearPreview();
+            draggedBlock = null;
+        }
+
+        function handleDragOver(e) {
+            e.preventDefault();
+            if (!draggedBlock) return;
+            
+            const cell = e.target.closest('.grid-cell');
+            if (!cell) return;
+            
+            const row = parseInt(cell.dataset.row);
+            const col = parseInt(cell.dataset.col);
+            
+            clearPreview();
+            showPreview(draggedBlock, row, col);
+        }
+
+        function handleDrop(e) {
+            e.preventDefault();
+            if (!draggedBlock) return;
+            
+            const cell = e.target.closest('.grid-cell');
+            if (!cell) return;
+            
+            const row = parseInt(cell.dataset.row);
+            const col = parseInt(cell.dataset.col);
+            
+            if (canPlaceBlock(draggedBlock, row, col)) {
+                placeBlock(draggedBlock, row, col);
+                removeUsedBlock(draggedBlock);
+                checkForClears();
+                
+                // Generate new blocks if all are used
+                if (gameState.currentBlocks.every(block => block.used)) {
+                    setTimeout(() => {
+                        generateNewBlocks();
+                    }, 500);
+                }
+            }
+            
+            clearPreview();
+        }
+
+        function canPlaceBlock(block, startRow, startCol) {
+            for (let row = 0; row < block.shape.length; row++) {
+                for (let col = 0; col < block.shape[0].length; col++) {
+                    if (block.shape[row][col] === 1) {
+                        const gridRow = startRow + row;
+                        const gridCol = startCol + col;
+                        
+                        if (gridRow >= 8 || gridCol >= 8 || gridRow < 0 || gridCol < 0) {
+                            return false;
+                        }
+                        
+                        if (gameState.grid[gridRow][gridCol] !== 0) {
+                            return false;
+                        }
+                    }
+                }
+            }
+            return true;
+        }
+
+        function placeBlock(block, startRow, startCol) {
+            let collectibleCollected = false;
+            
+            for (let row = 0; row < block.shape.length; row++) {
+                for (let col = 0; col < block.shape[0].length; col++) {
+                    if (block.shape[row][col] === 1) {
+                        const gridRow = startRow + row;
+                        const gridCol = startCol + col;
+                        gameState.grid[gridRow][gridCol] = 1;
+                        
+                        // Update visual grid
+                        const cellIndex = gridRow * 8 + gridCol;
+                        const gridCells = document.querySelectorAll('.grid-cell');
+                        gridCells[cellIndex].classList.add('filled');
+                        
+                        if (block.hasCollectible && row === 0 && col === 0) {
+                            collectibleCollected = true;
+                            gameState.collectibles++;
+                        }
+                    }
+                }
+            }
+            
+            if (collectibleCollected) {
+                playCollectibleEffect();
+            }
+            
+            // Count this as a move in level mode
+            if (!gameState.isEndlessMode && gameState.maxMoves && !gameState.movesRemaining) {
+                gameState.movesRemaining = gameState.maxMoves;
+            }
+            
+            updateDisplay();
+            playSoundEffect('place');
+        }
+
+        function showPreview(block, startRow, startCol) {
+            if (!canPlaceBlock(block, startRow, startCol)) return;
+            
+            for (let row = 0; row < block.shape.length; row++) {
+                for (let col = 0; col < block.shape[0].length; col++) {
+                    if (block.shape[row][col] === 1) {
+                        const gridRow = startRow + row;
+                        const gridCol = startCol + col;
+                        const cellIndex = gridRow * 8 + gridCol;
+                        const gridCells = document.querySelectorAll('.grid-cell');
+                        gridCells[cellIndex].classList.add('preview');
+                    }
+                }
+            }
+        }
+
+        function clearPreview() {
+            const previewCells = document.querySelectorAll('.grid-cell.preview');
+            previewCells.forEach(cell => cell.classList.remove('preview'));
+        }
+
+        function removeUsedBlock(block) {
+            block.used = true;
+            const blockElement = document.querySelector(`[data-block-id="${block.id}"]`);
+            if (blockElement) {
+                blockElement.style.opacity = '0.5';
+                blockElement.draggable = false;
+            }
+        }
+
+        // Game Logic Functions
+        function checkForClears() {
+            let clearedRows = [];
+            let clearedCols = [];
+            
+            // Check rows
+            for (let row = 0; row < 8; row++) {
+                if (gameState.grid[row].every(cell => cell === 1)) {
+                    clearedRows.push(row);
+                }
+            }
+            
+            // Check columns
+            for (let col = 0; col < 8; col++) {
+                let columnFull = true;
+                for (let row = 0; row < 8; row++) {
+                    if (gameState.grid[row][col] === 0) {
+                        columnFull = false;
+                        break;
+                    }
+                }
+                if (columnFull) {
+                    clearedCols.push(col);
+                }
+            }
+            
+            if (clearedRows.length > 0 || clearedCols.length > 0) {
+                clearRowsAndColumns(clearedRows, clearedCols);
+                calculateScore(clearedRows.length + clearedCols.length);
+                gameState.streak++;
+                showComboEffect(clearedRows.length + clearedCols.length);
+            } else {
+                gameState.streak = 0;
+            }
+        }
+
+        function clearRowsAndColumns(rows, cols) {
+            const gridCells = document.querySelectorAll('.grid-cell');
+            
+            // Clear rows
+            rows.forEach(row => {
+                for (let col = 0; col < 8; col++) {
+                    gameState.grid[row][col] = 0;
+                    const cellIndex = row * 8 + col;
+                    const cell = gridCells[cellIndex];
+                    cell.style.animation = 'rowClear 0.5s ease-out';
+                    setTimeout(() => {
+                        cell.classList.remove('filled');
+                        cell.style.animation = '';
+                    }, 500);
+                }
+            });
+            
+            // Clear columns
+            cols.forEach(col => {
+                for (let row = 0; row < 8; row++) {
+                    gameState.grid[row][col] = 0;
+                    const cellIndex = row * 8 + col;
+                    const cell = gridCells[cellIndex];
+                    cell.style.animation = 'rowClear 0.5s ease-out';
+                    setTimeout(() => {
+                        cell.classList.remove('filled');
+                        cell.style.animation = '';
+                    }, 500);
+                }
+            });
+            
+            playSoundEffect('clear');
+            
+            if (settings.vibration) {
+                document.body.classList.add('shake');
+                setTimeout(() => document.body.classList.remove('shake'), 500);
+            }
+        }
+
+        function calculateScore(linesCleared) {
+            let baseScore = linesCleared * 100;
+            let comboBonus = gameState.streak * 50;
+            let totalScore = baseScore + comboBonus;
+            
+            gameState.score += totalScore;
+            
+            // Update moves counter for level mode
+            if (!gameState.isEndlessMode && gameState.maxMoves) {
+                gameState.movesRemaining = Math.max(0, gameState.movesRemaining - 1);
+            }
+            
+            updateDisplay();
+            checkLevelCompletion();
+        }
+
+        function checkLevelCompletion() {
+            if (gameState.isEndlessMode) return;
+            
+            let levelComplete = false;
+            let completionMessage = '';
+            
+            // Check if target score is reached
+            if (gameState.score >= gameState.targetScore) {
+                // Check if collectibles requirement is met (if any)
+                if (!gameState.requiredCollectibles || gameState.collectibles >= gameState.requiredCollectibles) {
+                    levelComplete = true;
+                    completionMessage = `🎉 Level ${gameState.level} Complete!\n` +
+                                      `Score: ${gameState.score}/${gameState.targetScore}\n` +
+                                      `Stars: ${gameState.collectibles}`;
+                }
+            }
+            
+            // Check for level failure (if moves are limited)
+            if (gameState.maxMoves && gameState.movesRemaining <= 0 && !levelComplete) {
+                setTimeout(() => {
+                    alert(`❌ Level ${gameState.level} Failed!\n` +
+                          `You ran out of moves.\n` +
+                          `Score: ${gameState.score}/${gameState.targetScore}`);
+                    showLevelSelect();
+                }, 1000);
+                return;
+            }
+            
+            if (levelComplete) {
+                setTimeout(() => {
+                    alert(completionMessage);
+                    
+                    // Save completed level
+                    saveCompletedLevel(gameState.level);
+                    
+                    // Auto-advance to next level or go back to level select
+                    const nextLevel = gameState.level + 1;
+                    if (confirm(`Start Level ${nextLevel}?`)) {
+                        startLevel(nextLevel);
+                    } else {
+                        showLevelSelect();
+                    }
+                }, 1000);
+            }
+        }
+
+        function showComboEffect(linesCleared) {
+            const messages = ['Amazing!', 'Perfect!', 'Relaxing!', 'Combo!'];
+            const message = messages[Math.min(linesCleared - 1, messages.length - 1)];
+            
+            const comboText = document.createElement('div');
+            comboText.className = 'combo-text';
+            comboText.textContent = message;
+            comboText.style.left = '50%';
+            comboText.style.top = '50%';
+            
+            document.getElementById('gameScreen').appendChild(comboText);
+            
+            setTimeout(() => {
+                comboText.remove();
+            }, 1500);
+        }
+
+        function updateDisplay() {
+            document.getElementById('score').textContent = gameState.score;
+            document.getElementById('collectibles').textContent = gameState.collectibles;
+            
+            // Update level objectives if in level mode
+            if (!gameState.isEndlessMode) {
+                updateLevelObjectives();
+                
+                // Show progress indicator with percentage
+                const progressIndicator = document.getElementById('progressIndicator');
+                const progressText = document.getElementById('progressText');
+                if (progressIndicator && progressText) {
+                    const progress = Math.min(100, (gameState.score / gameState.targetScore) * 100);
+                    progressIndicator.style.width = progress + '%';
+                    progressText.textContent = Math.round(progress) + '%';
+                    
+                    // Add glow effect when near completion
+                    if (progress >= 80) {
+                        progressIndicator.style.boxShadow = '0 4px 20px rgba(68, 160, 141, 0.6), 0 0 20px rgba(102, 126, 234, 0.4)';
+                    }
+                }
+            }
+        }
+
+        // Level System Functions
+        function generateLevels() {
+            const levelGrid = document.getElementById('levelGrid');
+            levelGrid.innerHTML = '';
+            
+            const completedLevels = getCompletedLevels();
+            const unlockedLevel = Math.max(1, completedLevels.length + 1);
+            
+            // Generate first 10 levels + auto-generated ones
+            const totalLevels = Math.max(20, Math.ceil(unlockedLevel / 10) * 10);
+            
+            for (let i = 1; i <= totalLevels; i++) {
+                const levelButton = document.createElement('button');
+                levelButton.className = 'level-button';
+                levelButton.textContent = i;
+                levelButton.onclick = () => startLevel(i);
+                
+                if (completedLevels.includes(i)) {
+                    levelButton.classList.add('completed');
+                } else if (i <= unlockedLevel) {
+                    levelButton.classList.add('unlocked');
+                } else {
+                    levelButton.classList.add('locked');
+                    levelButton.onclick = null;
+                }
+                
+                levelGrid.appendChild(levelButton);
+            }
+        }
+
+        function startLevel(levelNum) {
+            gameState.isEndlessMode = false;
+            gameState.level = levelNum;
+            
+            // Generate level-specific challenges
+            const levelConfig = generateLevelConfig(levelNum);
+            applyLevelConfig(levelConfig);
+            
+            initializeGame();
+        }
+
+        function generateLevelConfig(level) {
+            // Auto-generate level configurations based on level number
+            const baseConfig = {
+                targetScore: 300 + (level * 150), // Level 1: 450, Level 2: 600, etc.
+                maxMoves: Math.max(15, 25 - level), // Moves decrease as level increases
+                obstacles: Math.floor(level / 3),
+                requiredCollectibles: Math.floor(level / 2),
+                timeLimit: level > 10 ? 300 - (level * 10) : null // Time limit for advanced levels
+            };
+            
+            return baseConfig;
+        }
+
+        function applyLevelConfig(config) {
+            // Apply level-specific modifications to the game
+            gameState.targetScore = config.targetScore;
+            gameState.maxMoves = config.maxMoves;
+            gameState.movesRemaining = config.maxMoves;
+            gameState.requiredCollectibles = config.requiredCollectibles || 0;
+            
+            // Update UI to show level objectives
+            updateLevelObjectives();
+        }
+
+        function updateLevelObjectives() {
+            // Add level objectives display to the HUD
+            const existingObjectives = document.getElementById('levelObjectives');
+            if (existingObjectives) {
+                existingObjectives.remove();
+            }
+
+            if (!gameState.isEndlessMode && gameState.targetScore) {
+                const objectivesDiv = document.createElement('div');
+                objectivesDiv.id = 'levelObjectives';
+                objectivesDiv.style.cssText = `
+                    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                    padding: 10px;
+                    border-radius: 12px;
+                    margin-bottom: 8px;
+                    color: white;
+                    box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
+                    border: 2px solid rgba(255,255,255,0.2);
+                `;
+                
+                if (document.body.classList.contains('dark-theme')) {
+                    objectivesDiv.style.background = 'linear-gradient(135deg, #232526 0%, #414345 100%)';
+                }
+                
+                objectivesDiv.innerHTML = `
+                    <div style="font-weight: bold; font-size: 0.9rem; margin-bottom: 8px; text-align: center; text-shadow: 0 2px 4px rgba(0,0,0,0.3);">
+                        🎯 Level ${gameState.level} Mission
+                    </div>
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <div style="background: rgba(255,255,255,0.2); padding: 6px 10px; border-radius: 15px; backdrop-filter: blur(10px); flex: 1; margin-right: 6px; text-align: center;">
+                            <div style="font-size: 0.7rem; opacity: 0.8;">Target</div>
+                            <div style="font-weight: bold; font-size: 0.9rem;">${gameState.targetScore}</div>
+                        </div>
+                        ${gameState.maxMoves ? `
+                        <div style="background: rgba(255,255,255,0.2); padding: 6px 10px; border-radius: 15px; backdrop-filter: blur(10px); flex: 1; margin-left: 6px; text-align: center;">
+                            <div style="font-size: 0.7rem; opacity: 0.8;">Moves</div>
+                            <div style="font-weight: bold; font-size: 0.9rem; color: ${(gameState.movesRemaining || gameState.maxMoves) <= 5 ? '#ff6b6b' : '#fff'};">
+                                ${gameState.movesRemaining || gameState.maxMoves}
+                            </div>
+                        </div>
+                        ` : ''}
+                    </div>
+                    ${gameState.requiredCollectibles ? `
+                    <div style="text-align: center; margin-top: 6px; background: rgba(255,215,0,0.2); padding: 4px 8px; border-radius: 10px;">
+                        <span style="font-size: 0.8rem;">⭐ ${gameState.requiredCollectibles} Stars</span>
+                    </div>
+                    ` : ''}
+                `;
+                
+                const gameScreen = document.getElementById('gameScreen');
+                const gameHud = document.querySelector('.game-hud');
+                gameScreen.insertBefore(objectivesDiv, gameHud.nextSibling);
+            }
+        }
+
+        function updateLevelGrid() {
+            generateLevels();
+        }
+
+        function getCompletedLevels() {
+            const saved = localStorage.getItem('blockBlast_completedLevels');
+            return saved ? JSON.parse(saved) : [];
+        }
+
+        function saveCompletedLevel(level) {
+            const completed = getCompletedLevels();
+            if (!completed.includes(level)) {
+                completed.push(level);
+                localStorage.setItem('blockBlast_completedLevels', JSON.stringify(completed));
+            }
+        }
+
+        // Settings Functions
+        function showSettings() {
+            document.getElementById('settingsPanel').classList.add('active');
+        }
+
+        function hideSettings() {
+            document.getElementById('settingsPanel').classList.remove('active');
+        }
+
+        function toggleTheme() {
+            const themeToggle = document.getElementById('themeToggle');
+            const isDark = document.body.classList.contains('dark-theme');
+            
+            if (isDark) {
+                document.body.classList.remove('dark-theme');
+                themeToggle.classList.remove('active');
+                settings.theme = 'light';
+            } else {
+                document.body.classList.add('dark-theme');
+                themeToggle.classList.add('active');
+                settings.theme = 'dark';
+            }
+            
+            saveSettings();
+        }
+
+        function updateMusicVolume(value) {
+            settings.musicVolume = parseInt(value);
+            document.getElementById('volumeText').textContent = value + '%';
+            
+            if (bgMusic) {
+                bgMusic.volume = settings.musicVolume / 100;
+                if (settings.musicVolume === 0) {
+                    pauseBackgroundMusic();
+                } else if (document.getElementById('gameScreen').style.display === 'block') {
+                    playBackgroundMusic();
+                }
+            }
+            
+            saveSettings();
+        }
+
+        function toggleSound() {
+            const soundToggle = document.getElementById('soundToggle');
+            settings.soundEffects = !settings.soundEffects;
+            
+            if (settings.soundEffects) {
+                soundToggle.classList.add('active');
+            } else {
+                soundToggle.classList.remove('active');
+            }
+            
+            saveSettings();
+        }
+
+        function toggleVibration() {
+            const vibrationToggle = document.getElementById('vibrationToggle');
+            settings.vibration = !settings.vibration;
+            
+            if (settings.vibration) {
+                vibrationToggle.classList.add('active');
+            } else {
+                vibrationToggle.classList.remove('active');
+            }
+            
+            saveSettings();
+        }
+
+        function changeLanguage(lang) {
+            settings.language = lang;
+            applyLanguage();
+            saveSettings();
+        }
+
+        function resetProgress() {
+            if (confirm('Are you sure you want to reset all progress? This cannot be undone.')) {
+                localStorage.removeItem('blockBlast_completedLevels');
+                localStorage.removeItem('blockBlast_highScore');
+                localStorage.removeItem('blockBlast_settings');
+                
+                // Reset game state
+                gameState.score = 0;
+                gameState.collectibles = 0;
+                updateDisplay();
+                updateLevelGrid();
+                
+                alert('Progress reset successfully!');
+            }
+        }
+
+        function saveSettings() {
+            localStorage.setItem('blockBlast_settings', JSON.stringify(settings));
+        }
+
+        function loadSettings() {
+            const saved = localStorage.getItem('blockBlast_settings');
+            if (saved) {
+                settings = { ...settings, ...JSON.parse(saved) };
+            }
+        }
+
+        function applySettings() {
+            // Apply theme
+            if (settings.theme === 'dark') {
+                document.body.classList.add('dark-theme');
+                document.getElementById('themeToggle').classList.add('active');
+            }
+            
+            // Apply music volume
+            document.getElementById('musicVolume').value = settings.musicVolume;
+            document.getElementById('volumeText').textContent = settings.musicVolume + '%';
+            
+            // Apply sound toggle
+            if (!settings.soundEffects) {
+                document.getElementById('soundToggle').classList.remove('active');
+            }
+            
+            // Apply vibration toggle
+            if (!settings.vibration) {
+                document.getElementById('vibrationToggle').classList.remove('active');
+            }
+            
+            // Apply language
+            document.getElementById('languageSelect').value = settings.language;
+            applyLanguage();
+        }
+
+        function applyLanguage() {
+            const lang = settings.language;
+            const texts = translations[lang];
+            
+            // Update UI text elements
+            const elements = {
+                'Start Game': texts.start,
+                'Select Level': texts.select,
+                'Settings': texts.settings,
+                'Back to Menu': texts.back
+            };
+            
+            // This is a simplified version - in a full implementation,
+            // you'd update all text elements based on their data attributes
+        }
+
+        // Sound and Visual Effects Functions
+        function playSoundEffect(type) {
+            if (!settings.soundEffects) return;
+            
+            // Create audio context and play sound
+            // This is a placeholder - in a real game you'd load actual audio files
+            const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            const oscillator = audioContext.createOscillator();
+            const gainNode = audioContext.createGain();
+            
+            oscillator.connect(gainNode);
+            gainNode.connect(audioContext.destination);
+            
+            // Different frequencies for different sound effects
+            switch (type) {
+                case 'place':
+                    oscillator.frequency.setValueAtTime(440, audioContext.currentTime);
+                    break;
+                case 'clear':
+                    oscillator.frequency.setValueAtTime(660, audioContext.currentTime);
+                    break;
+                case 'collect':
+                    oscillator.frequency.setValueAtTime(880, audioContext.currentTime);
+                    break;
+            }
+            
+            gainNode.gain.setValueAtTime(settings.musicVolume / 100 * 0.1, audioContext.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.3);
+            
+            oscillator.start(audioContext.currentTime);
+            oscillator.stop(audioContext.currentTime + 0.3);
+        }
+
+        function playCollectibleEffect() {
+            // Create sparkle animation
+            const gameGrid = document.getElementById('gameGrid');
+            
+            for (let i = 0; i < 5; i++) {
+                const sparkle = document.createElement('div');
+                sparkle.style.position = 'absolute';
+                sparkle.style.width = '10px';
+                sparkle.style.height = '10px';
+                sparkle.style.background = '#ffd700';
+                sparkle.style.borderRadius = '50%';
+                sparkle.style.left = Math.random() * gameGrid.offsetWidth + 'px';
+                sparkle.style.top = Math.random() * gameGrid.offsetHeight + 'px';
+                sparkle.style.animation = 'starCollect 1s ease-out forwards';
+                sparkle.style.zIndex = '100';
+                
+                gameGrid.appendChild(sparkle);
+                
+                setTimeout(() => {
+                    sparkle.remove();
+                }, 1000);
+            }
+            
+            playSoundEffect('collect');
+        }
+
+        // Game Over Check
+        function checkGameOver() {
+            // Check if any current blocks can be placed
+            for (let block of gameState.currentBlocks) {
+                if (block.used) continue;
+                
+                for (let row = 0; row < 8; row++) {
+                    for (let col = 0; col < 8; col++) {
+                        if (canPlaceBlock(block, row, col)) {
+                            return false; // Game can continue
+                        }
+                    }
+                }
+            }
+            
+            // No blocks can be placed - game over
+            setTimeout(() => {
+                alert(`Game Over! Final Score: ${gameState.score}`);
+                
+                // Save high score
+                const highScore = localStorage.getItem('blockBlast_highScore') || 0;
+                if (gameState.score > highScore) {
+                    localStorage.setItem('blockBlast_highScore', gameState.score);
+                    alert('New High Score!');
+                }
+                
+                // Save completed level if applicable
+                if (!gameState.isEndlessMode && gameState.score >= gameState.targetScore) {
+                    saveCompletedLevel(gameState.level);
+                    updateLevelGrid();
+                }
+                
+                showMainMenu();
+            }, 100);
+            
+            return true;
+        }
+
+        // Enhanced drag and drop for mobile
+        let touchBlock = null;
+        let touchOffset = { x: 0, y: 0 };
+
+        // Add touch event listeners for mobile support
+        document.addEventListener('DOMContentLoaded', function() {
+            // Mobile touch events
+            document.addEventListener('touchstart', handleTouchStart, { passive: false });
+            document.addEventListener('touchmove', handleTouchMove, { passive: false });
+            document.addEventListener('touchend', handleTouchEnd, { passive: false });
+        });
+
+        function handleTouchStart(e) {
+            const blockElement = e.target.closest('.draggable-block');
+            if (!blockElement || blockElement.draggable === false) return;
+            
+            e.preventDefault();
+            touchBlock = gameState.currentBlocks[parseInt(blockElement.dataset.blockId)];
+            
+            const rect = blockElement.getBoundingClientRect();
+            const touch = e.touches[0];
+            touchOffset.x = touch.clientX - rect.left;
+            touchOffset.y = touch.clientY - rect.top;
+            
+            blockElement.style.position = 'fixed';
+            blockElement.style.zIndex = '1000';
+            blockElement.style.pointerEvents = 'none';
+        }
+
+        function handleTouchMove(e) {
+            if (!touchBlock) return;
+            e.preventDefault();
+            
+            const touch = e.touches[0];
+            const blockElement = document.querySelector(`[data-block-id="${touchBlock.id}"]`);
+            
+            blockElement.style.left = (touch.clientX - touchOffset.x) + 'px';
+            blockElement.style.top = (touch.clientY - touchOffset.y) + 'px';
+            
+            // Show preview on grid
+            const gridElement = document.getElementById('gameGrid');
+            const gridRect = gridElement.getBoundingClientRect();
+            
+            if (touch.clientX >= gridRect.left && touch.clientX <= gridRect.right &&
+                touch.clientY >= gridRect.top && touch.clientY <= gridRect.bottom) {
+                
+                const cellSize = gridRect.width / 8;
+                const col = Math.floor((touch.clientX - gridRect.left) / cellSize);
+                const row = Math.floor((touch.clientY - gridRect.top) / cellSize);
+                
+                clearPreview();
+                if (row >= 0 && row < 8 && col >= 0 && col < 8) {
+                    showPreview(touchBlock, row, col);
+                }
+            }
+        }
+
+        function handleTouchEnd(e) {
+            if (!touchBlock) return;
+            e.preventDefault();
+            
+            const touch = e.changedTouches[0];
+            const blockElement = document.querySelector(`[data-block-id="${touchBlock.id}"]`);
+            
+            // Reset block position
+            blockElement.style.position = '';
+            blockElement.style.zIndex = '';
+            blockElement.style.pointerEvents = '';
+            blockElement.style.left = '';
+            blockElement.style.top = '';
+            
+            // Check if dropped on grid
+            const gridElement = document.getElementById('gameGrid');
+            const gridRect = gridElement.getBoundingClientRect();
+            
+            if (touch.clientX >= gridRect.left && touch.clientX <= gridRect.right &&
+                touch.clientY >= gridRect.top && touch.clientY <= gridRect.bottom) {
+                
+                const cellSize = gridRect.width / 8;
+                const col = Math.floor((touch.clientX - gridRect.left) / cellSize);
+                const row = Math.floor((touch.clientY - gridRect.top) / cellSize);
+                
+                if (row >= 0 && row < 8 && col >= 0 && col < 8 && canPlaceBlock(touchBlock, row, col)) {
+                    placeBlock(touchBlock, row, col);
+                    removeUsedBlock(touchBlock);
+                    checkForClears();
+                    
+                    // Generate new blocks if all are used
+                    if (gameState.currentBlocks.every(block => block.used)) {
+                        setTimeout(() => {
+                            generateNewBlocks();
+                            setTimeout(checkGameOver, 100);
+                        }, 500);
+                    } else {
+                        setTimeout(checkGameOver, 100);
+                    }
+                }
+            }
+            
+            clearPreview();
+            touchBlock = null;
+        }
+
+        // Auto-save high score
+        setInterval(() => {
+            const currentHighScore = localStorage.getItem('blockBlast_highScore') || 0;
+            if (gameState.score > currentHighScore) {
+                localStorage.setItem('blockBlast_highScore', gameState.score);
+            }
+        }, 5000);
+
+        // Performance optimization - limit DOM queries
+        const domCache = {};
+        function getCachedElement(id) {
+            if (!domCache[id]) {
+                domCache[id] = document.getElementById(id);
+            }
+            return domCache[id];
+        }
+    </script>
+</body>
+</html>
